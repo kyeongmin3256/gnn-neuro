@@ -122,6 +122,65 @@ def evaluate_disease_to_drugs(
 
 
 @torch.no_grad()
+def per_positive_ranks_drug_to_diseases(
+    score_fn: Callable[[torch.Tensor, torch.Tensor, torch.Tensor], torch.Tensor],
+    test_triples: torch.Tensor,
+    disease_ids: list[int],
+    *,
+    filtered_triples: torch.Tensor | None = None,
+    device: torch.device,
+    batch_candidates: int = 2048,
+    id2entity: list[str] | None = None,
+) -> list[tuple[str, str, float]]:
+    """Return (drug_key, disease_key, filtered_rank) for each test positive."""
+    if test_triples.numel() == 0:
+        return []
+
+    diseases = torch.tensor(disease_ids, dtype=torch.long, device=device)
+    filt: dict[tuple[int, int], set[int]] = defaultdict(set)
+    if filtered_triples is not None and filtered_triples.numel():
+        for h, r, t in filtered_triples.tolist():
+            filt[(h, r)].add(t)
+
+    by_query: dict[tuple[int, int], list[int]] = defaultdict(list)
+    for h, r, t in test_triples.tolist():
+        by_query[(h, r)].append(t)
+
+    disease_id_list = disease_ids
+    out: list[tuple[str, str, float]] = []
+    for (drug, r), pos_dis in by_query.items():
+        pos_set = set(pos_dis)
+        known = set(filt.get((drug, r), set()))
+        scores = torch.empty(diseases.size(0), device=device)
+        for start in range(0, diseases.size(0), batch_candidates):
+            batch = diseases[start : start + batch_candidates]
+            rel = torch.full((batch.size(0),), r, dtype=torch.long, device=device)
+            dru = torch.full((batch.size(0),), drug, dtype=torch.long, device=device)
+            scores[start : start + batch_candidates] = score_fn(dru, rel, batch)
+
+        score_np = scores.detach().cpu().numpy()
+        dis_np = diseases.detach().cpu().numpy()
+        drug_key = id2entity[drug] if id2entity is not None else str(drug)
+
+        for pos in pos_dis:
+            if pos not in disease_id_list:
+                continue
+            s_pos = float(scores[disease_id_list.index(pos)])
+            better = 0
+            for d_i, sc in zip(dis_np, score_np):
+                d = int(d_i)
+                if d == pos:
+                    continue
+                if d in known and d not in pos_set:
+                    continue
+                if sc > s_pos:
+                    better += 1
+            dis_key = id2entity[pos] if id2entity is not None else str(pos)
+            out.append((drug_key, dis_key, float(better + 1)))
+    return out
+
+
+@torch.no_grad()
 def evaluate_drug_to_diseases(
     score_fn: Callable[[torch.Tensor, torch.Tensor, torch.Tensor], torch.Tensor],
     test_triples: torch.Tensor,
