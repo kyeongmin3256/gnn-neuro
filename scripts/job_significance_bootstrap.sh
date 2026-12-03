@@ -13,7 +13,19 @@ conda activate /local/scratch/kkim636/envs/gnn-neuro
 cd /local/scratch/kkim636/gnn-neuro
 mkdir -p outputs/logs
 
-which python
-python -u scripts/significance_drug_to_dis.py --n-boot 1000
+RUNS_FULL="${RUNS_FULL:-outputs/runs_full_rerun}"
+RUNS_PRUNED="${RUNS_PRUNED:-outputs/runs_pruned_rerun}"
+RUNS_RANDOM="${RUNS_RANDOM:-outputs/runs_random_rerun}"
+OUT_JSON="${OUT_JSON:-outputs/significance_drug_to_dis_bootstrap_rerun.json}"
 
+python -u scripts/significance_drug_to_dis.py --n-boot 1000 \
+  --graph-full outputs/graph_full/kg_index.pt \
+  --graph-pruned outputs/graph_pruned/kg_index.pt \
+  --graph-random outputs/graph_random_matched/kg_index.pt \
+  --runs-full "$RUNS_FULL" \
+  --runs-pruned "$RUNS_PRUNED" \
+  --runs-random "$RUNS_RANDOM" \
+  --out "$OUT_JSON"
+
+echo "Wrote $OUT_JSON"
 echo done
