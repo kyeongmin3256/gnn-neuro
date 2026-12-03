@@ -48,12 +48,17 @@ model:
     dropout: 0.2
     lr: 0.001
     batch_size: 512
-    num_neg: 32
+    num_neg: 64
     epochs: 40
     # Cap edges/relation during train MP so full OptimusKG fits in 24GB.
-    # Eval still encodes the full graph under no_grad + chunked aggregation.
+    # Eval still encodes the (filtered) MP graph under no_grad + chunked aggregation.
     max_edges_per_rel: 150000
-    # Message passing uses all non-held-out edges; supervision on drug–disease only.
+    # Drop INDICATION/CONTRAINDICATION from the encoder graph so clinical labels
+    # cannot leak through neighborhoods; score drug→disease via DistMult.
+    exclude_clinical_from_mp: true
+    # Light structural DistMult regularizer on non-clinical edges.
+    aux_weight: 0.15
+    aux_num_neg: 32
     decoder: distmult
 
 eval:

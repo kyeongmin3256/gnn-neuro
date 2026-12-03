@@ -102,3 +102,27 @@ def relation_edge_index(triples: torch.Tensor, num_relations: int) -> list[torch
         edges = triples[mask][:, [0, 2]].t().contiguous()  # [2, E]
         out.append(edges)
     return out
+
+
+def message_passing_edge_index(
+    triples: torch.Tensor,
+    num_relations: int,
+    *,
+    exclude_relation_ids: set[int] | frozenset[int] | None = None,
+) -> list[torch.Tensor]:
+    """COO edges per relation for R-GCN MP, optionally dropping clinical relations.
+
+    Dropping INDICATION/CONTRAINDICATION from the encoder graph forces the model
+    to route drug–disease signal through gene/phenotype/pathway paths instead of
+    leaking held-in clinical edges through message passing.
+    """
+    exclude = exclude_relation_ids or set()
+    out: list[torch.Tensor] = []
+    for r in range(num_relations):
+        if r in exclude:
+            out.append(torch.zeros((2, 0), dtype=torch.long))
+            continue
+        mask = triples[:, 1] == r
+        edges = triples[mask][:, [0, 2]].t().contiguous()
+        out.append(edges)
+    return out

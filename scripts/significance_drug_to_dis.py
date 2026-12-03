@@ -27,10 +27,11 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
 from gnn_neuro.data.seeds import load_seed_config, resolve_seed_ids
-from gnn_neuro.data.tensorize import KnowledgeGraphIndex, relation_edge_index
+from gnn_neuro.data.tensorize import KnowledgeGraphIndex
 from gnn_neuro.eval.metrics import per_positive_ranks_drug_to_diseases
 from gnn_neuro.models.rgcn import RGCNLinkPredictor
 from gnn_neuro.models.rotate import RotatE
+from gnn_neuro.train.train_rgcn import build_rgcn_mp_edges
 
 
 def _device(name: str) -> torch.device:
@@ -101,7 +102,8 @@ def rgcn_ranks(kg, ckpt: Path, disease_cands: list[int], cfg: dict, device: torc
     )
     model.load_state_dict(torch.load(ckpt, map_location="cpu", weights_only=True))
     model = model.to(device).eval()
-    edge_index_per_rel = relation_edge_index(kg.triples, kg.num_relations)
+    exclude_mp = bool(mcfg.get("exclude_clinical_from_mp", True))
+    edge_index_per_rel = build_rgcn_mp_edges(kg, exclude_clinical_from_mp=exclude_mp)
     with torch.no_grad():
         ent = model.encode(edge_index_per_rel)
 

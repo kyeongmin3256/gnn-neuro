@@ -113,7 +113,7 @@ def main() -> None:
             dropout=float(mcfg.get("dropout", 0.2)),
             lr=float(mcfg.get("lr", 1e-3)),
             batch_size=int(mcfg.get("batch_size", 512)),
-            num_neg=int(mcfg.get("num_neg", 32)),
+            num_neg=int(mcfg.get("num_neg", 64)),
             epochs=int(mcfg.get("epochs", 40)),
             device=device,
             relation=args.relation,
@@ -123,6 +123,9 @@ def main() -> None:
             final_path=final_rgcn,
             disease_candidate_ids=disease_cands,
             max_edges_per_rel=int(mcfg.get("max_edges_per_rel", 150_000)),
+            exclude_clinical_from_mp=bool(mcfg.get("exclude_clinical_from_mp", True)),
+            aux_weight=float(mcfg.get("aux_weight", 0.15)),
+            aux_num_neg=int(mcfg.get("aux_num_neg", 32)),
         )
         results["rgcn"] = info["metrics"]
         results["rgcn_train_loss"] = info["train_loss"][-1] if info["train_loss"] else None

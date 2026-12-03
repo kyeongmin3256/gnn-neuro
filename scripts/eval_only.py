@@ -18,10 +18,10 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
 from gnn_neuro.data.seeds import load_seed_config, resolve_seed_ids
-from gnn_neuro.data.tensorize import KnowledgeGraphIndex, relation_edge_index
+from gnn_neuro.data.tensorize import KnowledgeGraphIndex
 from gnn_neuro.models.rgcn import RGCNLinkPredictor
 from gnn_neuro.models.rotate import RotatE
-from gnn_neuro.train.train_rgcn import _eval_rgcn
+from gnn_neuro.train.train_rgcn import _eval_rgcn, build_rgcn_mp_edges
 from gnn_neuro.train.train_rotate import _eval_rotate
 
 
@@ -101,8 +101,8 @@ def main() -> None:
         ckpt = runs / f"rgcn_{args.relation}.pt"
         model.load_state_dict(torch.load(ckpt, map_location="cpu", weights_only=True))
         model = model.to(device)
-        triples = kg.triples.to(device)
-        edge_index_per_rel = [e.to(device) for e in relation_edge_index(triples, kg.num_relations)]
+        exclude_mp = bool(mcfg.get("exclude_clinical_from_mp", True))
+        edge_index_per_rel = build_rgcn_mp_edges(kg, exclude_clinical_from_mp=exclude_mp)
         metrics = _eval_rgcn(
             model,
             kg,
